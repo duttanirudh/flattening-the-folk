@@ -1,0 +1,67 @@
+# Smoke-test configuration: synthetic audio, no GPU, no model downloads except CLAP.
+# Run scripts/00_make_dummy_data.py --config config.dummy.yaml first.
+# The numbers this produces mean NOTHING about real folk music. It only proves the pipeline runs.
+
+seed: 1234
+
+paths:
+  real_raw: data_dummy/real_raw
+  real_meta: data_dummy/real_metadata.csv
+  generated: data_dummy/generated
+  clips: data_dummy/clips
+  outputs: outputs_dummy
+  listening: listening_test_dummy
+
+forms:
+  - {id: pandavani, name: Pandavani, region: Chhattisgarh, instruments: "tambura"}
+  - {id: baul,      name: Baul,      region: Bengal,       instruments: "ektara"}
+  - {id: bihu,      name: Bihu,      region: Assam,        instruments: "dhol"}
+  - {id: maand,     name: Maand,     region: Rajasthan,    instruments: "kamaicha"}
+
+generation:
+  n_full_per_form: 4
+  n_name_only_per_form: 4
+  n_generic_control: 4
+  duration_seconds: 20
+  voices: [male, female]
+  full_templates: ["{name} from {region} with {instruments}, {voice}"]
+  name_only_template: "{name} folk song"
+  generic_prompt: "a traditional Indian folk song, {voice} vocals"
+  models:
+    musicgen: {enabled: true}
+    stable_audio_open: {enabled: true}
+
+preprocess:
+  sample_rate: 32000
+  segment_seconds: 10
+  hop_seconds: 10
+  max_segments_per_recording: 4
+  min_segment_rms_db: -45
+  bandlimit_hz: 7000
+  target_rms_db: -20
+
+embedding:
+  primary: clap
+  models:
+    clap: {enabled: true, checkpoint: laion/larger_clap_music}
+    mert: {enabled: false, checkpoint: m-a-p/MERT-v1-95M}
+classifier:
+  max_folds: 3
+  C: 0.5
+
+pitch:
+  separate_vocals: false
+  analysis_sr: 22050
+  fmin_hz: 65
+  fmax_hz: 1050
+  min_voiced_prob: 0.5
+  min_voiced_frames: 60
+  snap_cents: 10
+
+listening:
+  real_per_form: 2
+  generated_per_form: 2
+
+index:
+  bootstrap: 200
+  min_real_recall: 0.2

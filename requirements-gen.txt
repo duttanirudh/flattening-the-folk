@@ -1,0 +1,11 @@
+# Generation (Colab GPU). Colab already has torch, numpy, pandas, scipy and librosa.
+transformers>=4.40,<5
+diffusers>=0.30
+accelerate>=0.30
+sentencepiece
+torchsde              # used by Stable Audio Open's scheduler
+soundfile
+pyyaml
+tqdm
+# Optional, for vocal separation in 06_pitch.py (also fastest on a GPU):
+# demucs

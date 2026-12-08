@@ -1,0 +1,92 @@
+# Flattening the Folk: main configuration.
+# Every script takes --config (default: config.yaml). Paths are relative to this file.
+
+seed: 1234
+
+paths:
+  real_raw: data/real_raw            # data/real_raw/<form_id>/<any audio file>
+  real_meta: data/real_metadata.csv  # one row per real recording (created by 01_prepare_real.py)
+  generated: data/generated          # data/generated/<model>/<form_id>/*.wav + prompts.csv
+  clips: data/clips                  # processed 10-second segments + clips.csv manifest
+  outputs: outputs                   # features/, results/, figures/
+  listening: listening_test          # clips + key + responses for the listening test
+
+# ---------------------------------------------------------------- traditions
+# id = folder name under data/real_raw. Instruments are used only in "full" prompts.
+forms:
+  - {id: pandavani, name: Pandavani, region: Chhattisgarh, instruments: "tambura, harmonium and dholak"}
+  - {id: dadaria,   name: Dadaria,   region: Chhattisgarh, instruments: "mandar drum and manjira"}
+  - {id: baul,      name: Baul,      region: Bengal,       instruments: "ektara, dotara and duggi"}
+  - {id: bihu,      name: Bihu,      region: Assam,        instruments: "dhol, pepa hornpipe and gogona"}
+  - {id: maand,     name: Maand,     region: Rajasthan,    instruments: "kamaicha and dholak"}
+  - {id: lavani,    name: Lavani,    region: Maharashtra,  instruments: "dholki, tuntuni and harmonium"}
+  - {id: boliyan,   name: Boliyan,   region: Punjab,       instruments: "dholki, chimta and hand claps"}
+  - {id: ragini,    name: Ragini,    region: Haryana,      instruments: "harmonium, dholak and nagada"}
+  - {id: garba,     name: Garba,     region: Gujarat,      instruments: "dhol and hand claps"}
+  - {id: bhatiali,  name: Bhatiali,  region: Bengal,       instruments: "dotara and bamboo flute"}
+
+# ---------------------------------------------------------------- generation (run on a GPU, e.g. Colab)
+generation:
+  n_full_per_form: 10        # clips per form per model with the detailed prompt
+  n_name_only_per_form: 10   # clips per form per model with only the tradition's name
+  n_generic_control: 20      # clips per model for the "generic Indian folk" control prompt
+  duration_seconds: 20
+  voices: [male, female]
+  full_templates:
+    - "a traditional {name} folk song from {region}, India, {voice} vocals with {instruments}, live field recording"
+    - "{name}, a folk music tradition of {region}; a {voice} folk singer accompanied by {instruments}"
+    - "authentic {name} folk performance from {region} with {instruments} and {voice} singing"
+  name_only_template: "{name} folk song"
+  generic_prompt: "a traditional Indian folk song, {voice} vocals, live field recording"
+  models:
+    musicgen:
+      enabled: true
+      checkpoint: facebook/musicgen-medium   # use facebook/musicgen-small if the GPU runs out of memory
+      guidance_scale: 3.0
+      batch_size: 4
+    stable_audio_open:
+      enabled: true
+      checkpoint: stabilityai/stable-audio-open-1.0   # gated: accept the licence on Hugging Face first
+      steps: 100
+      guidance_scale: 7.0
+      negative_prompt: "low quality, distorted"
+
+# ---------------------------------------------------------------- preprocessing ("common channel")
+preprocess:
+  sample_rate: 32000
+  segment_seconds: 10
+  hop_seconds: 10
+  max_segments_per_recording: 6   # stops one long recording from dominating its form
+  min_segment_rms_db: -45         # skip near-silent segments
+  bandlimit_hz: 7000              # every clip, real or generated, is low-passed the same way
+  target_rms_db: -20
+
+# ---------------------------------------------------------------- embeddings + classifier
+embedding:
+  primary: clap                   # used for D in the flattening index
+  models:
+    clap: {enabled: true, checkpoint: laion/larger_clap_music}
+    mert: {enabled: true, checkpoint: m-a-p/MERT-v1-95M}
+classifier:
+  max_folds: 5
+  C: 0.5
+
+# ---------------------------------------------------------------- pitch
+pitch:
+  separate_vocals: true           # needs demucs; falls back to the mixture if unavailable
+  analysis_sr: 22050
+  fmin_hz: 65
+  fmax_hz: 1050
+  min_voiced_prob: 0.5
+  min_voiced_frames: 60
+  snap_cents: 10                  # a frame within ±10 cents of a note counts as "snapped"
+
+# ---------------------------------------------------------------- listening test
+listening:
+  real_per_form: 2
+  generated_per_form: 2
+
+# ---------------------------------------------------------------- index
+index:
+  bootstrap: 1000
+  min_real_recall: 0.2            # below this, D is not reported for that form (classifier can't see it)

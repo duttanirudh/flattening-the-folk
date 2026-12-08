@@ -1,0 +1,89 @@
+# PROOF OF CONCEPT: real audio fetched automatically from public archives, fewer AI clips.
+# Same method as config.yaml, smaller and faster. Results are a demonstration, not findings.
+
+seed: 1234
+
+paths:
+  real_raw: data_poc/real_raw
+  real_meta: data_poc/real_metadata.csv
+  generated: data_poc/generated
+  clips: data_poc/clips
+  outputs: outputs_poc
+  listening: listening_test_poc
+
+forms:
+  - {id: pandavani, name: Pandavani, region: Chhattisgarh, instruments: "tambura, harmonium and dholak"}
+  - {id: baul,      name: Baul,      region: Bengal,       instruments: "ektara, dotara and duggi"}
+  - {id: bihu,      name: Bihu,      region: Assam,        instruments: "dhol, pepa hornpipe and gogona"}
+  - {id: maand,     name: Maand,     region: Rajasthan,    instruments: "kamaicha and dholak"}
+  - {id: lavani,    name: Lavani,    region: Maharashtra,  instruments: "dholki, tuntuni and harmonium"}
+  - {id: bhatiali,  name: Bhatiali,  region: Bengal,       instruments: "dotara and bamboo flute"}
+
+# automatic fetching (scripts/01a_fetch_public_recordings.py)
+fetch:
+  sources: [internet_archive, wikimedia_commons]
+  max_items_per_source: 25
+  max_files_per_item: 2       # stops one album from filling a whole tradition
+  max_files_per_form: 20
+  min_seconds: 30
+  max_seconds: 900
+  require_licence: false      # true = only items with an explicit licence (fewer, cleaner)
+
+generation:
+  n_full_per_form: 4
+  n_name_only_per_form: 4
+  n_generic_control: 8
+  duration_seconds: 20
+  voices: [male, female]
+  full_templates:
+    - "a traditional {name} folk song from {region}, India, {voice} vocals with {instruments}, live field recording"
+    - "{name}, a folk music tradition of {region}; a {voice} folk singer accompanied by {instruments}"
+  name_only_template: "{name} folk song"
+  generic_prompt: "a traditional Indian folk song, {voice} vocals, live field recording"
+  models:
+    musicgen:
+      enabled: true
+      checkpoint: facebook/musicgen-small
+      guidance_scale: 3.0
+      batch_size: 4
+    stable_audio_open:
+      enabled: true
+      checkpoint: stabilityai/stable-audio-open-1.0
+      steps: 50
+      guidance_scale: 7.0
+      negative_prompt: "low quality, distorted"
+
+preprocess:
+  sample_rate: 32000
+  segment_seconds: 10
+  hop_seconds: 10
+  max_segments_per_recording: 6
+  min_segment_rms_db: -45
+  bandlimit_hz: 7000
+  target_rms_db: -20
+
+embedding:
+  primary: clap
+  models:
+    clap: {enabled: true, checkpoint: laion/larger_clap_music}
+    mert: {enabled: false, checkpoint: m-a-p/MERT-v1-95M}
+classifier:
+  max_folds: 5
+  C: 0.5
+
+pitch:
+  separate_vocals: false      # Demucs is slow on a laptop; turn on if you run this on Colab
+  analysis_sr: 22050
+  fmin_hz: 65
+  fmax_hz: 1050
+  min_voiced_prob: 0.5
+  min_voiced_frames: 60
+  snap_cents: 10
+
+listening:
+  real_per_form: 2
+  generated_per_form: 2
+
+index:
+  bootstrap: 500
+  min_real_recall: 0.2

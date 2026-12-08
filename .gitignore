@@ -1,0 +1,30 @@
+# Python environment and caches
+music_project/
+.venv/
+__pycache__/
+*.pyc
+.ipynb_checkpoints/
+
+# Audio and raw data: large, and the fetched recordings belong to their archives/singers
+data/
+data_dummy/
+data_poc/
+*.wav
+*.mp3
+*.flac
+*.ogg
+
+# Listening tests: listeners.csv holds people's names
+listening_test/
+listening_test_dummy/
+listening_test_poc/
+
+# Big intermediate files (embeddings); results and figures ARE kept
+outputs/features/
+outputs_dummy/
+outputs_poc/features/
+
+# Downloads and leftovers
+*.zip
+__huggingface_repos__.json
+flattening-the-folk/

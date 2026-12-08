@@ -1,0 +1,330 @@
+﻿<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Flattening the Folk: proof of concept</title>
+<script src="https://cdn.jsdelivr.net/npm/d3@7"></script>
+<style>
+  :root {
+    --fg: #1f1e1c; --muted: #6b6862; --bg: #faf9f6; --panel: #ffffff; --line: #e4e1da;
+    --warn: #b7791f; --grid: #ece9e2; --axis: #b9b4aa; --ref: #8a857c;
+    --c0: #2f6fb3; --c1: #d9822b; --c2: #b5579e;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --fg: #ecebe8; --muted: #a29f98; --bg: #1c1b19; --panel: #262522; --line: #3a3834;
+      --warn: #e0a54a; --grid: #33312d; --axis: #5c5852; --ref: #a39d93;
+      --c0: #6aa6e8; --c1: #f0a050; --c2: #d983c3;
+    }
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--fg);
+         font: 16px/1.5 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+  main { max-width: 960px; margin: 0 auto; padding: 32px 20px 64px; display: flex; flex-direction: column; gap: 36px; }
+  h1 { font: 400 2.1rem/1.2 Georgia, "Times New Roman", serif; margin: 0; }
+  h2 { font-size: 1.15rem; font-weight: 600; margin: 0 0 4px; }
+  p { margin: 0; }
+  .lede { margin-top: 10px; max-width: 68ch; }
+  .muted { color: var(--muted); font-size: .88rem; }
+  .banner { border: 1px solid var(--warn); border-radius: 10px; padding: 14px 16px; }
+  .cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 14px; }
+  .card { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 18px; }
+  .card > span { display: block; }
+  .big { font: 400 2rem/1.2 Georgia, serif; font-variant-numeric: tabular-nums; margin: 6px 0; }
+  .chart { position: relative; margin-top: 10px; }
+  .legend { display: flex; flex-wrap: wrap; gap: 16px; font-size: .85rem; color: var(--muted); margin-top: 10px; }
+  .sw { display: inline-block; width: 10px; height: 10px; border-radius: 50%; margin-right: 6px; vertical-align: middle; }
+  .dashline { display: inline-block; width: 14px; border-top: 2px dashed var(--ref); margin-right: 6px; vertical-align: middle; }
+  .tip { position: absolute; pointer-events: none; background: var(--panel); border: 1px solid var(--line);
+         box-shadow: 0 4px 14px rgba(0,0,0,.15); border-radius: 8px; padding: 4px 8px; font-size: .82rem;
+         white-space: nowrap; opacity: 0; transition: opacity .1s; }
+  svg { display: block; overflow: visible; }
+  svg text { font-size: 12px; fill: var(--muted); font-family: inherit; }
+  svg text.lab { fill: var(--fg); }
+  svg text.head { fill: var(--fg); font-weight: 600; }
+  .tablewrap { overflow-x: auto; }
+  table { border-collapse: collapse; width: 100%; font-variant-numeric: tabular-nums; }
+  th, td { text-align: right; padding: 6px 10px; border-bottom: 1px solid var(--line); white-space: nowrap; }
+  th { font-weight: 600; color: var(--muted); font-size: .85rem; }
+  th:first-child, td:first-child { text-align: left; }
+  details { border-top: 1px solid var(--line); padding-top: 16px; }
+  summary { cursor: pointer; font-weight: 600; }
+  details p, details ul { margin-top: 10px; max-width: 72ch; }
+  footer { font-size: .82rem; color: var(--muted); }
+  a { color: var(--c0); }
+</style>
+</head>
+<body>
+<main>
+
+<header>
+  <h1>Flattening the Folk: proof of concept</h1>
+  <p class="lede">Do AI music generators keep Indian folk traditions apart, or flatten them into one generic sound?
+  In this first run, MusicGen's Lavani melodies sat <b data-n="lavani-mg"></b> cents from the nearest piano note on
+  average, against <b data-n="lavani-real"></b> cents for real Lavani singers: the snapping to Western notes that the
+  study predicts. The second test can't judge yet: on real recordings the classifier scored
+  <b data-n="clf-real"></b>, close to the chance level of <b data-n="clf-chance"></b>.</p>
+</header>
+
+<div class="banner"><strong>Proof of concept, not a finding.</strong> The real recordings were fetched automatically
+from Internet Archive and Wikimedia Commons and were not checked by ear. Pandavani returned no recordings, and the
+expert listening test (E) has not been run yet. All numbers come from one run on 8 December 2026.</div>
+
+<section class="cards">
+  <div class="card"><span class="muted">Real recordings analysed</span><span class="big" data-n="tot-rec"></span>
+    <span class="muted">fetched automatically, not yet checked by ear</span></div>
+  <div class="card"><span class="muted">Traditions with real audio</span>
+    <span class="big"><span data-n="tot-trad"></span> of <span data-n="tot-plan"></span></span>
+    <span class="muted">Pandavani returned no recordings</span></div>
+  <div class="card"><span class="muted">AI clips analysed, 10 s each</span><span class="big" data-n="tot-gen"></span>
+    <span class="muted">MusicGen and Stable Audio Open, generic control not counted</span></div>
+  <div class="card"><span class="muted">Classifier on real recordings</span><span class="big" data-n="clf-real2"></span>
+    <span class="muted">balanced accuracy; chance is <span data-n="clf-chance2"></span></span></div>
+</section>
+
+<section>
+  <h2>AI melodies mostly sit closer to piano notes than real singing</h2>
+  <p class="muted">Median distance from the nearest note of each clip's own tuning, in cents (100 cents = one semitone).
+  0 means exactly on a note; real folk singers slide and drift between notes.</p>
+  <div class="legend"><span><span class="sw" style="background:var(--c0)"></span>Real singing</span>
+    <span><span class="sw" style="background:var(--c1)"></span>MusicGen</span>
+    <span><span class="sw" style="background:var(--c2)"></span>Stable Audio Open</span></div>
+  <div class="chart" id="intonation"></div>
+  <p class="muted" style="margin-top:10px">MusicGen stays closest to the notes in Baul, Lavani and Bihu, while real
+  singers drift far more. Bhatiali runs the other way, most likely because its fetched recordings are flute-heavy
+  rather than sung, so the pitch tracker followed the instrument. Pandavani and the generic control have no real
+  recordings to compare with.</p>
+</section>
+
+<section>
+  <h2>Flattening index: highest for Lavani and Baul, with wide intervals</h2>
+  <p class="muted">0 = tradition kept, 1 = fully flattened. The index averages distinctness loss (D) and intonation
+  snap (S); expert miss (E) is missing until the listening test runs. Lines show 95% bootstrap intervals. Lavani and
+  Bihu have only S, because the classifier could not recognise their real recordings.</p>
+  <div class="chart" id="fi"></div>
+</section>
+
+<section>
+  <h2>The classifier test can't judge yet</h2>
+  <p class="muted">Balanced accuracy, where 1.0 is perfect. A classifier that can't tell traditions apart in real
+  recordings can't measure what the AI loses, so D is not reliable in this run.</p>
+  <div class="legend"><span><span class="sw" style="background:var(--c0)"></span>Balanced accuracy</span>
+    <span><span class="dashline"></span>Chance level</span></div>
+  <div class="chart" id="clf"></div>
+</section>
+
+<section>
+  <h2>What the analysis ran on</h2>
+  <div class="tablewrap"><table>
+    <thead><tr><th>Tradition</th><th>Real recordings</th><th>Distinct sources</th><th>Real clips</th>
+      <th>MusicGen clips</th><th>Stable Audio Open clips</th></tr></thead>
+    <tbody id="inventory"></tbody>
+  </table></div>
+  <p class="muted" style="margin-top:10px">A distinct source is the singer or uploader named by the archive. The
+  study's target is at least 10 recordings from at least 3 sources per tradition.</p>
+</section>
+
+<details>
+  <summary>Method, limits and next steps</summary>
+  <p><strong>Method.</strong> For each tradition, MusicGen (small) and Stable Audio Open generated clips from detailed
+  prompts, name-only prompts and a generic Indian-folk control. Every clip, real or generated, was cut into 10-second
+  pieces and passed through the same low-pass filter and loudness setting. D comes from a classifier on CLAP audio
+  embeddings, trained only on real recordings, with each source kept entirely in training or testing. S comes from
+  pYIN pitch tracking, measured against each clip's own tuning rather than A = 440 Hz.</p>
+  <p><strong>Limits.</strong> The real recordings were not verified, so some may be lectures, film songs or another
+  tradition. Several traditions have only two sources, singer identity is approximated by the archive's creator
+  field, and fewer than half of the clips had enough melody for the pitch test.</p>
+  <ul>
+    <li>Record Pandavani and other local forms with consent, at least 3 singers each.</li>
+    <li>Have someone who knows the traditions review the fetched files.</li>
+    <li>Run the blind listening test with the music teacher and folk musicians to add E.</li>
+  </ul>
+</details>
+
+<footer>Code and full results: <a href="https://github.com/duttanirudh/flattening-the-folk">github.com/duttanirudh/flattening-the-folk</a></footer>
+</main>
+
+<script>
+const INTONATION = [
+  {tradition: "Baul", real: 12.2, musicgen: 2.9, stable_audio_open: 7.0},
+  {tradition: "Lavani", real: 13.3, musicgen: 2.4, stable_audio_open: 8.0},
+  {tradition: "Bihu", real: 12.2, musicgen: 3.9, stable_audio_open: 7.2},
+  {tradition: "Maand", real: 16.5, musicgen: 13.1, stable_audio_open: 11.2},
+  {tradition: "Bhatiali", real: 7.2, musicgen: 14.8, stable_audio_open: 11.5},
+  {tradition: "Pandavani", real: null, musicgen: 5.0, stable_audio_open: 8.3},
+  {tradition: "Generic control", real: null, musicgen: 10.5, stable_audio_open: 11.5},
+];
+const FI = [
+  {tradition: "Lavani", D: null, S: 0.57, FI: 0.57, lo: 0.22, hi: 0.86},
+  {tradition: "Baul", D: 0.31, S: 0.71, FI: 0.51, lo: 0.08, hi: 0.75},
+  {tradition: "Bhatiali", D: 1.00, S: 0.00, FI: 0.50, lo: 0.00, hi: 0.50},
+  {tradition: "Bihu", D: null, S: 0.45, FI: 0.45, lo: 0.01, hi: 0.57},
+  {tradition: "Maand", D: 0.11, S: 0.30, FI: 0.21, lo: 0.05, hi: 0.57},
+];
+const CLASSIFIER = [
+  {id: "real_cv", test: "Tell traditions apart in real recordings (unseen sources)", audio: "Real recordings", acc: 0.22, chance: 0.20},
+  {id: "transfer_mg", test: "Recognise generated clips (trained on real recordings)", audio: "MusicGen", acc: 0.17, chance: 0.20},
+  {id: "transfer_sao", test: "Recognise generated clips (trained on real recordings)", audio: "Stable Audio Open", acc: 0.23, chance: 0.20},
+  {id: "gen_cv_mg", test: "Tell generated clips apart among themselves", audio: "MusicGen", acc: 0.39, chance: 0.20},
+  {id: "gen_cv_sao", test: "Tell generated clips apart among themselves", audio: "Stable Audio Open", acc: 0.35, chance: 0.20},
+  {id: "domain", test: "Tell real audio from generated audio", audio: "Real vs generated", acc: 0.70, chance: 0.50},
+];
+const INVENTORY = [
+  {tradition: "Baul", recordings: 19, sources: 14, real_clips: 110, musicgen_clips: 16, sao_clips: 16},
+  {tradition: "Bihu", recordings: 20, sources: 3, real_clips: 120, musicgen_clips: 15, sao_clips: 16},
+  {tradition: "Maand", recordings: 9, sources: 9, real_clips: 52, musicgen_clips: 16, sao_clips: 16},
+  {tradition: "Bhatiali", recordings: 6, sources: 2, real_clips: 36, musicgen_clips: 16, sao_clips: 16},
+  {tradition: "Lavani", recordings: 4, sources: 2, real_clips: 24, musicgen_clips: 16, sao_clips: 16},
+  {tradition: "Pandavani", recordings: 0, sources: 0, real_clips: 0, musicgen_clips: 16, sao_clips: 16},
+];
+
+const lav = INTONATION.find((r) => r.tradition === "Lavani");
+const realCv = CLASSIFIER.find((r) => r.id === "real_cv");
+const N = {
+  "lavani-mg": lav.musicgen, "lavani-real": lav.real,
+  "clf-real": realCv.acc.toFixed(2), "clf-chance": realCv.chance.toFixed(2),
+  "clf-real2": realCv.acc.toFixed(2), "clf-chance2": realCv.chance.toFixed(2),
+  "tot-rec": d3.sum(INVENTORY, (r) => r.recordings),
+  "tot-trad": INVENTORY.filter((r) => r.recordings > 0).length,
+  "tot-plan": INVENTORY.length,
+  "tot-gen": d3.sum(INVENTORY, (r) => r.musicgen_clips + r.sao_clips),
+};
+document.querySelectorAll("[data-n]").forEach((el) => { el.textContent = N[el.dataset.n]; });
+
+const tbody = document.getElementById("inventory");
+INVENTORY.forEach((r) => {
+  const tr = tbody.insertRow();
+  ["tradition", "recordings", "sources", "real_clips", "musicgen_clips", "sao_clips"]
+    .forEach((c) => { tr.insertCell().textContent = r[c]; });
+});
+
+const COLORS = ["var(--c0)", "var(--c1)", "var(--c2)"];
+function labelWidth(svg, labels, cls) {
+  const g = svg.append("g"); let m = 0;
+  labels.forEach((s) => { const t = g.append("text").attr("class", cls || "lab").text(s); m = Math.max(m, t.node().getComputedTextLength()); });
+  g.remove(); return m;
+}
+function styleAxis(g) {
+  g.select(".domain").style("stroke", "var(--axis)");
+  g.selectAll(".tick line").style("stroke", "var(--axis)");
+}
+function tooltip(el) {
+  const t = document.createElement("div"); t.className = "tip"; el.appendChild(t);
+  return {
+    show(ev, text) {
+      t.textContent = text; t.style.opacity = "1";
+      const [px, py] = d3.pointer(ev, el);
+      t.style.left = Math.max(0, Math.min(el.clientWidth - t.offsetWidth, px + 12)) + "px";
+      t.style.top = Math.max(0, py - 38) + "px";
+    },
+    hide() { t.style.opacity = "0"; },
+  };
+}
+function grid(svg, x, ticks, y0, y1) {
+  svg.append("g").selectAll("line").data(x.ticks(ticks)).join("line")
+    .attr("x1", (t) => x(t)).attr("x2", (t) => x(t)).attr("y1", y0).attr("y2", y1).style("stroke", "var(--grid)");
+}
+
+function drawIntonation() {
+  const el = document.getElementById("intonation"); el.replaceChildren();
+  const series = [["real", "Real singing"], ["musicgen", "MusicGen"], ["stable_audio_open", "Stable Audio Open"]];
+  const W = Math.max(280, el.clientWidth), band = 36, top = 6, bottom = 46;
+  const svg = d3.select(el).append("svg").attr("width", W).attr("role", "img")
+    .attr("aria-label", "Dot chart of median cents from the nearest piano note for real singing, MusicGen and Stable Audio Open in each tradition");
+  const left = labelWidth(svg, INTONATION.map((r) => r.tradition)) + 14;
+  const innerH = INTONATION.length * band;
+  svg.attr("height", top + innerH + bottom);
+  const vals = INTONATION.flatMap((r) => series.map(([k]) => r[k]).filter((v) => v !== null));
+  const x = d3.scaleLinear().domain([0, Math.max(20, d3.max(vals))]).nice().range([left, W - 16]);
+  const y = d3.scaleBand().domain(INTONATION.map((r) => r.tradition)).range([top, top + innerH]);
+  const n = Math.max(2, Math.floor((W - left) / 70));
+  grid(svg, x, n, top, top + innerH);
+  svg.append("g").attr("transform", `translate(0,${top + innerH})`).call(d3.axisBottom(x).ticks(n)).call(styleAxis);
+  svg.append("text").attr("x", W - 16).attr("y", top + innerH + 38).attr("text-anchor", "end").text("cents from the nearest note");
+  const tip = tooltip(el);
+  INTONATION.forEach((r) => {
+    const cy = y(r.tradition) + band / 2;
+    svg.append("text").attr("class", "lab").attr("x", 0).attr("y", cy).attr("dy", "0.35em").text(r.tradition);
+    const pts = series.map(([k, label], i) => ({ label, i, v: r[k] })).filter((p) => p.v !== null);
+    if (pts.length > 1) {
+      svg.append("line").attr("x1", x(d3.min(pts, (p) => p.v))).attr("x2", x(d3.max(pts, (p) => p.v)))
+        .attr("y1", cy).attr("y2", cy).style("stroke", "var(--grid)").style("stroke-width", 3);
+    }
+    pts.forEach((p) => {
+      svg.append("circle").attr("cx", x(p.v)).attr("cy", cy).attr("r", 6)
+        .style("fill", COLORS[p.i]).style("stroke", "var(--bg)").style("stroke-width", 1.5)
+        .on("pointerenter", (ev) => tip.show(ev, `${r.tradition} · ${p.label}: ${p.v} cents`))
+        .on("pointerleave", () => tip.hide());
+    });
+  });
+}
+
+function drawFI() {
+  const el = document.getElementById("fi"); el.replaceChildren();
+  const rows = FI.slice().sort((a, b) => b.FI - a.FI);
+  const W = Math.max(280, el.clientWidth), band = 40, top = 10, bottom = 46;
+  const svg = d3.select(el).append("svg").attr("width", W).attr("role", "img")
+    .attr("aria-label", "Flattening index per tradition with 95 percent intervals, from 0 tradition kept to 1 fully flattened");
+  const left = labelWidth(svg, rows.map((r) => r.tradition)) + 14;
+  const innerH = rows.length * band;
+  svg.attr("height", top + innerH + bottom);
+  const x = d3.scaleLinear().domain([0, 1]).range([left, W - 20]);
+  const y = d3.scaleBand().domain(rows.map((r) => r.tradition)).range([top, top + innerH]);
+  const n = W - left < 260 ? 3 : 5;
+  grid(svg, x, n, top, top + innerH);
+  svg.append("g").attr("transform", `translate(0,${top + innerH})`).call(d3.axisBottom(x).ticks(n)).call(styleAxis);
+  svg.append("text").attr("x", W - 20).attr("y", top + innerH + 38).attr("text-anchor", "end").text("0 = tradition kept · 1 = fully flattened");
+  const tip = tooltip(el), c = COLORS[0];
+  rows.forEach((r) => {
+    const cy = y(r.tradition) + band / 2 + 6;
+    const text = `${r.tradition}: FI ${r.FI.toFixed(2)} (interval ${r.lo.toFixed(2)} to ${r.hi.toFixed(2)}) · D ${r.D === null ? "not usable" : r.D.toFixed(2)} · S ${r.S.toFixed(2)}`;
+    svg.append("text").attr("class", "lab").attr("x", 0).attr("y", cy).attr("dy", "0.35em").text(r.tradition);
+    svg.append("line").attr("x1", x(r.lo)).attr("x2", x(r.hi)).attr("y1", cy).attr("y2", cy).style("stroke", c).style("stroke-width", 2);
+    [r.lo, r.hi].forEach((v) => svg.append("line").attr("x1", x(v)).attr("x2", x(v)).attr("y1", cy - 5).attr("y2", cy + 5).style("stroke", c).style("stroke-width", 2));
+    svg.append("circle").attr("cx", x(r.FI)).attr("cy", cy).attr("r", 6).style("fill", c).style("stroke", "var(--bg)").style("stroke-width", 1.5)
+      .on("pointerenter", (ev) => tip.show(ev, text)).on("pointerleave", () => tip.hide());
+    svg.append("text").attr("x", x(r.FI)).attr("y", cy - 11).attr("text-anchor", "middle").attr("class", "lab").text(r.FI.toFixed(2));
+  });
+}
+
+function drawClassifier() {
+  const el = document.getElementById("clf"); el.replaceChildren();
+  const W = Math.max(280, el.clientWidth), bottom = 46;
+  const svg = d3.select(el).append("svg").attr("width", W).attr("role", "img")
+    .attr("aria-label", "Bar chart of classifier balanced accuracy for each test, with the chance level marked");
+  const left = labelWidth(svg, CLASSIFIER.map((r) => r.audio)) + 14;
+  const x = d3.scaleLinear().domain([0, 1]).range([left, W - 44]);
+  const items = []; let yPos = 4;
+  d3.groups(CLASSIFIER, (r) => r.test).forEach(([test, rs]) => {
+    items.push({ head: test, y: yPos + 12 }); yPos += 22;
+    rs.forEach((r) => { items.push({ r, y: yPos }); yPos += 28; });
+    yPos += 10;
+  });
+  svg.attr("height", yPos + bottom);
+  const n = W - left < 260 ? 3 : 5;
+  grid(svg, x, n, 0, yPos);
+  svg.append("g").attr("transform", `translate(0,${yPos})`).call(d3.axisBottom(x).ticks(n)).call(styleAxis);
+  svg.append("text").attr("x", W - 44).attr("y", yPos + 38).attr("text-anchor", "end").text("balanced accuracy (1.0 = perfect)");
+  const tip = tooltip(el);
+  items.forEach((it) => {
+    if (it.head) { svg.append("text").attr("class", "head").attr("x", 0).attr("y", it.y).text(it.head); return; }
+    const r = it.r;
+    svg.append("text").attr("class", "lab").attr("x", 0).attr("y", it.y + 12).attr("dy", "0.35em").text(r.audio);
+    svg.append("rect").attr("x", left).attr("y", it.y + 3).attr("height", 18).attr("width", Math.max(1, x(r.acc) - left))
+      .attr("rx", 3).style("fill", COLORS[0])
+      .on("pointerenter", (ev) => tip.show(ev, `${r.audio}: ${r.acc.toFixed(2)} (chance ${r.chance.toFixed(2)})`))
+      .on("pointerleave", () => tip.hide());
+    svg.append("text").attr("class", "lab").attr("x", x(r.acc) + 6).attr("y", it.y + 12).attr("dy", "0.35em").text(r.acc.toFixed(2));
+    svg.append("line").attr("x1", x(r.chance)).attr("x2", x(r.chance)).attr("y1", it.y).attr("y2", it.y + 24)
+      .style("stroke", "var(--ref)").style("stroke-width", 2).style("stroke-dasharray", "3 3");
+  });
+}
+
+function drawAll() { drawIntonation(); drawFI(); drawClassifier(); }
+drawAll();
+let resizeTimer;
+window.addEventListener("resize", () => { clearTimeout(resizeTimer); resizeTimer = setTimeout(drawAll, 150); });
+</script>
+</body>
+</html>

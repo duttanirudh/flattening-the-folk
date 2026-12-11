@@ -3,7 +3,7 @@
 #   2. Colab: python scripts/02_generate.py --model musicgen --config config.poc.yaml   (and stable_audio_open)
 #      and copy data_poc\generated\ back here
 # Then:  .\run_poc_analysis.ps1
-$ErrorActionPreference = "Stop"
+$ErrorActionPreference = "Continue"
 $C = "config.poc.yaml"
 python scripts/01_prepare_real.py    --config $C; if ($LASTEXITCODE) { exit 1 }
 python scripts/03_preprocess.py      --config $C; if ($LASTEXITCODE) { exit 1 }

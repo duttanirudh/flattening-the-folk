@@ -22,9 +22,13 @@ listening_test_poc/
 # Big intermediate files (embeddings); results and figures ARE kept
 outputs/features/
 outputs_dummy/
-outputs_poc/features/
+outputs_poc/
 
 # Downloads and leftovers
 *.zip
 __huggingface_repos__.json
 flattening-the-folk/
+
+# Exception: the small demo clips served on the website
+!docs/clips/
+!docs/clips/*.wav

@@ -1,6 +1,6 @@
 # Windows PowerShell version of run_dummy.sh. Run with:  .\run_dummy.ps1
 # (If PowerShell blocks scripts: Set-ExecutionPolicy -Scope CurrentUser RemoteSigned)
-$ErrorActionPreference = "Stop"
+$ErrorActionPreference = "Continue"
 $C = "config.dummy.yaml"
 python scripts/00_make_dummy_data.py --config $C; if ($LASTEXITCODE) { exit 1 }
 python scripts/01_prepare_real.py    --config $C; if ($LASTEXITCODE) { exit 1 }
